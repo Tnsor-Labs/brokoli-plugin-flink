@@ -26,7 +26,15 @@ Works with Flink 1.20 and 2.3 (tested), and should with 1.17 and later. Needs Br
 
 ## Install
 
-Build a package and install it on the server, and on every worker that runs whole pipelines:
+Install it on the server, and on every worker that runs whole pipelines:
+
+```bash
+brokoli plugins install flink --from community
+```
+
+The package comes from the [community catalog](https://github.com/Tnsor-Labs/brokoli-community-plugins),
+which builds it from this repository for Linux (amd64 and arm64) and macOS (arm64). To install one that you
+built yourself:
 
 ```bash
 scripts/package.sh linux/amd64
