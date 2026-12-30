@@ -39,7 +39,7 @@ built yourself:
 
 ```bash
 scripts/package.sh linux/amd64
-brokoli plugins install dist/flink-0.1.0.bkg
+brokoli plugins install dist/flink-0.1.1.bkg
 ```
 
 The node types are `flink_sql` and `flink_jar`.
@@ -234,9 +234,9 @@ eval "$(scripts/flink.sh start 2.3.1)"        # a real one, in Docker
 go test ./... && scripts/flink.sh stop
 ```
 
-`internal/action` is the part of the plugin protocol that a step needs which starts something
-elsewhere, waits for it and stops it. It knows nothing of Flink. `internal/rest` is the HTTP client,
-and `internal/flink` has the two steps. The protocol is described in Brokoli's
+What a step needs that starts something elsewhere, waits for it and stops it is in
+[brokoli-plugin-go](https://github.com/Tnsor-Labs/brokoli-plugin-go). `internal/flink` has the two
+steps. The protocol is described in Brokoli's
 [community plugins](https://github.com/Tnsor-Labs/brokoli/blob/main/docs/community-plugins.md).
 
 ## License

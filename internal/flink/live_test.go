@@ -70,12 +70,12 @@ func TestLiveSQL(t *testing.T) {
 		fmt.Sprintf(tables, 5, 5) + "INSERT INTO hole SELECT a FROM src; SELECT SUM(a) AS total FROM src":                      `{"total":15}`,
 		"SHOW CATALOGS": `{"catalog name":"default_catalog"}`,
 	} {
-		got, err := f.attempt(t, OpenSQL, map[string]any{"sql": script}).unique().until()
+		got, err := f.attempt(t, openSQL, map[string]any{"sql": script}).unique().until()
 		if err != nil || strings.Join(got, "") != want {
 			t.Errorf("%s\ngives %q, %v\nwant %s", script, got, err, want)
 		}
 	}
-	got, err := f.attempt(t, OpenSQL, map[string]any{"sql": fmt.Sprintf(tables, 5, 5) +
+	got, err := f.attempt(t, openSQL, map[string]any{"sql": fmt.Sprintf(tables, 5, 5) +
 		"EXECUTE STATEMENT SET BEGIN INSERT INTO hole VALUES (1); INSERT INTO hole SELECT CASE WHEN a > 1 THEN 1 ELSE 2 END FROM src; END;"}).unique().until()
 	if err != nil || len(got) != 1 || !strings.Contains(got[0], `"FINISHED"`) {
 		t.Errorf("a statement set gives %q, %v", got, err)
@@ -90,7 +90,7 @@ func TestLiveErrors(t *testing.T) {
 		"SELECT 1/0":         "Division by zero",
 		fmt.Sprintf(tables, 5, 5) + "INSERT INTO hole SELECT CAST('x' || CAST(a AS STRING) AS INT) FROM src": "For input string: 'x1'",
 	} {
-		_, err := f.attempt(t, OpenSQL, map[string]any{"sql": script, "conf": map[string]any{"restart-strategy.type": "none"}}).unique().until()
+		_, err := f.attempt(t, openSQL, map[string]any{"sql": script, "conf": map[string]any{"restart-strategy.type": "none"}}).unique().until()
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s\ngives %v\nwant %s", script, err, want)
 		}
@@ -99,8 +99,8 @@ func TestLiveErrors(t *testing.T) {
 
 func TestLiveStop(t *testing.T) {
 	f := live(t)
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": fmt.Sprintf(tables, 900, 1) + "INSERT INTO hole SELECT a FROM src"}).unique()
-	b := f.attempt(t, OpenSQL, map[string]any{"mode": "streaming", "sql": "CREATE TABLE src (a INT) WITH ('connector' = 'datagen', 'rows-per-second' = '1'); " +
+	a := f.attempt(t, openSQL, map[string]any{"sql": fmt.Sprintf(tables, 900, 1) + "INSERT INTO hole SELECT a FROM src"}).unique()
+	b := f.attempt(t, openSQL, map[string]any{"mode": "streaming", "sql": "CREATE TABLE src (a INT) WITH ('connector' = 'datagen', 'rows-per-second' = '1'); " +
 		"CREATE TABLE hole (a INT) WITH ('connector' = 'blackhole'); INSERT INTO hole SELECT a FROM src"}).unique()
 	if _, err := b.until(); err != nil {
 		t.Fatal(err)
@@ -134,14 +134,14 @@ func TestLiveJar(t *testing.T) {
 	for _, name := range []string{"WordCount.jar", "TopSpeedWindowing.jar"} {
 		upload(t, f.url, filepath.Join(jars, name))
 	}
-	words := f.attempt(t, OpenJar, map[string]any{"jar": "WordCount.jar", "args": []any{"--execution-mode", "BATCH"}, "parallelism": 2}).unique()
+	words := f.attempt(t, openJar, map[string]any{"jar": "WordCount.jar", "args": []any{"--execution-mode", "BATCH"}, "parallelism": 2}).unique()
 	for range 2 { // the second time it is there already
 		if got, err := words.until(); err != nil || len(got) != 1 || !strings.Contains(got[0], jobID(words.key)) {
 			t.Errorf("%q, %v", got, err)
 		}
 		words.state = nil
 	}
-	endless := f.attempt(t, OpenJar, map[string]any{"jar": "TopSpeedWindowing.jar", "until": "running"}).unique()
+	endless := f.attempt(t, openJar, map[string]any{"jar": "TopSpeedWindowing.jar", "until": "running"}).unique()
 	if _, err := endless.until(); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestLiveJar(t *testing.T) {
 		"savepoint":               {"jar": "TopSpeedWindowing.jar", "from_savepoint": "file:///nope"},
 		"the cluster has no jar ": {"jar": "Nope.jar"},
 	} {
-		if _, err := f.attempt(t, OpenJar, config).unique().until(); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := f.attempt(t, openJar, config).unique().until(); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v gives %v, want %s", config, err, want)
 		}
 	}

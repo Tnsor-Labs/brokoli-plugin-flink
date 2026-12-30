@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/action"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/action"
 )
 
 func TestProblem(t *testing.T) {
