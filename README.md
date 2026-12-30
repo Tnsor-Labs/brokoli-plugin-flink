@@ -13,7 +13,8 @@ fails with Flink's own reason when the job fails.
 - **Nothing is left behind.** When a run is cancelled, or a step fails or times out, its jobs in
   Flink are cancelled.
 
-Works with Flink 1.20 and 2.3 (tested), and should with 1.17 and later. Needs Brokoli 0.34.2 or later.
+Works with Flink 1.20 and 2.3 (tested), and should with 1.17 and later. Needs Brokoli 0.34.2 or later,
+and for the examples Python SDK 0.15 or TypeScript SDK 0.4.
 
 - [Install](#install)
 - [Connect to your cluster](#connect-to-your-cluster)
@@ -45,8 +46,34 @@ The node types are `flink_sql` and `flink_jar`.
 
 ## Connect to your cluster
 
-Save a connection of the type **Generic** with the address of the cluster's REST API, which is also
+Save a connection of the type `generic` with the address of the cluster's REST API, which is also
 the address of Flink's web interface:
+
+```python
+from brokoli import Client
+
+Client.from_env().save_connection(
+    "flink",
+    "generic",
+    host="http://flink.example.com",
+    port=8081,
+    extra={"sql_gateway": "http://flink-sql.example.com:8083"},
+)
+```
+
+```typescript
+import { Client } from "@tnsor-labs/brokoli";
+
+const client = await Client.fromEnv();
+await client.saveConnection("flink", {
+  type: "generic",
+  host: "http://flink.example.com",
+  port: 8081,
+  extra: { sql_gateway: "http://flink-sql.example.com:8083" },
+});
+```
+
+Or use the **Connections** page:
 
 | Field | Value |
 |---|---|
