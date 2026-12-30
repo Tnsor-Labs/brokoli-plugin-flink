@@ -107,6 +107,8 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(200, map[string]any{"files": f.jars})
 	case p[0] == "jars" && body["entryClass"] == "wrong":
 		answer(500, trace("no such class"))
+	case p[0] == "jars" && f.jobs[body["jobId"].(string)] != nil:
+		answer(500, trace("Job has already been submitted."))
 	case p[0] == "jars":
 		body["jar"], f.started = p[1], body
 		id := body["jobId"].(string)
