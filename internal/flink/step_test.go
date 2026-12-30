@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/action"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/action"
 )
 
 // attempt is one attempt of a step. Every look is made by another process, as
@@ -96,7 +96,7 @@ func (f *fake) countJobs() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.
 
 func TestAStatementWaitsForTheJobOfTheOneBefore(t *testing.T) {
 	f := newFake(t)
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "CREATE TABLE t; INSERT INTO t SELECT 1; INSERT INTO u SELECT 2;", "conf": map[string]any{"x": 1}})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "CREATE TABLE t; INSERT INTO t SELECT 1; INSERT INTO u SELECT 2;", "conf": map[string]any{"x": 1}})
 	a.waits("job j-o2 of statement 2/3 is RUNNING")
 	a.waits("job j-o2 of statement 2/3")
 	if len(f.given) != 2 {
@@ -119,7 +119,7 @@ func TestAStatementWaitsForTheJobOfTheOneBefore(t *testing.T) {
 
 func TestTheRowsOfTheLastQueryAreTheOutput(t *testing.T) {
 	f := newFake(t)
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 0; SELECT * FROM t"})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 0; SELECT * FROM t"})
 	a.waits("j-o1")
 	f.set("j-o1", finished)
 	f.slow = 1
@@ -131,8 +131,8 @@ func TestTheRowsOfTheLastQueryAreTheOutput(t *testing.T) {
 		t.Errorf("records %q", got)
 	}
 
-	f.attempt(t, OpenSQL, map[string]any{"sql": "SELECT CHANGES"}).fails("use the mode batch")
-	if got := f.attempt(t, OpenSQL, map[string]any{"sql": "CREATE TABLE t"}).ends(); got != nil {
+	f.attempt(t, openSQL, map[string]any{"sql": "SELECT CHANGES"}).fails("use the mode batch")
+	if got := f.attempt(t, openSQL, map[string]any{"sql": "CREATE TABLE t"}).ends(); got != nil {
 		t.Errorf("a statement without a result has %q", got)
 	}
 }
@@ -149,7 +149,7 @@ func TestAStreamingJobIsDoneWhenItRuns(t *testing.T) {
 		{map[string]any{}, false},
 	} {
 		c.config["sql"] = "INSERT INTO t SELECT 1"
-		done, _, err := newFake(t).attempt(t, OpenSQL, c.config).look()
+		done, _, err := newFake(t).attempt(t, openSQL, c.config).look()
 		if done != c.ends || err != nil {
 			t.Errorf("%v: done %v, %v", c.config, done, err)
 		}
@@ -158,17 +158,17 @@ func TestAStreamingJobIsDoneWhenItRuns(t *testing.T) {
 
 func TestAnAttemptMadeAgainGoesOnWithItsJob(t *testing.T) {
 	f := newFake(t)
-	first := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	first := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	first.waits("j-o1")
-	again := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	again := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	again.waits("j-o1")
-	other := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	other := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	other.key = "run:node:1"
 	other.waits("j-o2")
 
 	f.jars = []map[string]any{{"id": "1_a.jar", "name": "a.jar", "uploaded": 1}, {"id": "2_a.jar", "name": "a.jar", "uploaded": 2}}
 	for range 2 {
-		f.attempt(t, OpenJar, map[string]any{"jar": "a.jar"}).waits("RUNNING")
+		f.attempt(t, openJar, map[string]any{"jar": "a.jar"}).waits("RUNNING")
 	}
 	if n := f.countJobs(); n != 3 {
 		t.Errorf("%d jobs, want one for each attempt and one for the jar", n)
@@ -177,9 +177,9 @@ func TestAnAttemptMadeAgainGoesOnWithItsJob(t *testing.T) {
 
 func TestStopLeavesNothingOfTheAttempt(t *testing.T) {
 	f := newFake(t)
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
 	a.waits("j-o1")
-	other := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	other := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	other.key = "run:node:10" // it begins like the key of the first
 	other.waits("j-o2")
 	a.state = nil // as if the process had been killed before it could say what it had done
@@ -193,7 +193,7 @@ func TestStopLeavesNothingOfTheAttempt(t *testing.T) {
 	}
 
 	f.jars = []map[string]any{{"id": "a", "name": "a.jar"}}
-	jar := f.attempt(t, OpenJar, map[string]any{"jar": "a.jar"})
+	jar := f.attempt(t, openJar, map[string]any{"jar": "a.jar"})
 	jar.waits("RUNNING")
 	for range 2 {
 		if err := jar.step().Stop(t.Context()); err != nil {
@@ -208,7 +208,7 @@ func TestStopLeavesNothingOfTheAttempt(t *testing.T) {
 func TestStopCancelsAStatementThatRuns(t *testing.T) {
 	f := newFake(t)
 	f.slow = 1
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "SELECT 1"})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "SELECT 1"})
 	a.waits("statement 1/1 is running")
 	if err := a.step().Stop(t.Context()); err != nil {
 		t.Fatal(err)
@@ -220,34 +220,34 @@ func TestStopCancelsAStatementThatRuns(t *testing.T) {
 
 func TestWhatFlinkSaysIsWrong(t *testing.T) {
 	f := newFake(t)
-	f.attempt(t, OpenSQL, map[string]any{"sql": "CREATE TABLE a; WRONG"}).fails("statement 2 of 2: there is no table `t`")
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	f.attempt(t, openSQL, map[string]any{"sql": "CREATE TABLE a; WRONG"}).fails("statement 2 of 2: there is no table `t`")
+	a := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	a.waits("RUNNING")
 	f.set("j-o3", failed)
 	a.fails("job j-o3 failed: no such column")
 	if !strings.Contains(a.out.String(), "org.x.JobException: outer") {
 		t.Errorf("the log has no trace: %s", &a.out)
 	}
-	a = f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	a = f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	a.key = "b"
 	a.waits("RUNNING")
 	f.set("j-o4", canceled)
 	a.fails("was cancelled in Flink")
 
-	f.attempt(t, OpenJar, map[string]any{"jar": "a.jar"}).fails("no other one")
+	f.attempt(t, openJar, map[string]any{"jar": "a.jar"}).fails("no other one")
 	f.jars = []map[string]any{{"id": "1", "name": "b.jar"}}
-	f.attempt(t, OpenJar, map[string]any{"jar": "a.jar"}).fails(`It has b.jar`)
-	f.attempt(t, OpenJar, map[string]any{"jar": "b.jar", "entry_class": "wrong"}).fails("the cluster does not start the jar: no such class")
+	f.attempt(t, openJar, map[string]any{"jar": "a.jar"}).fails(`It has b.jar`)
+	f.attempt(t, openJar, map[string]any{"jar": "b.jar", "entry_class": "wrong"}).fails("the cluster does not start the jar: no such class")
 }
 
 func TestFlinkMayBeAwayForAWhile(t *testing.T) {
 	f := newFake(t)
 	f.down["POST /v2"] = http.StatusServiceUnavailable
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
 	a.fails("sql_gateway in the extra of the connection") // nothing runs yet, so there is nothing to wait for
 
 	clear(f.down)
-	a = f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
+	a = f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; SELECT 1"})
 	a.waits("RUNNING")
 	f.down["GET /jobs"] = http.StatusBadGateway
 	a.waits("Flink does not answer")
@@ -257,7 +257,7 @@ func TestFlinkMayBeAwayForAWhile(t *testing.T) {
 	a.fails("closed the session")
 
 	// The last statement needs no session once its job runs.
-	a = f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
+	a = f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1"})
 	a.key = "last"
 	a.waits("RUNNING")
 	f.sessions["s2"] = false
@@ -267,7 +267,7 @@ func TestFlinkMayBeAwayForAWhile(t *testing.T) {
 	}
 
 	f.jars = []map[string]any{{"id": "1", "name": "a.jar"}}
-	jar := f.attempt(t, OpenJar, map[string]any{"jar": "a.jar"})
+	jar := f.attempt(t, openJar, map[string]any{"jar": "a.jar"})
 	jar.waits("RUNNING")
 	f.down["GET /jobs"] = http.StatusBadGateway
 	jar.waits("Flink does not answer")
@@ -279,7 +279,7 @@ func TestFlinkMayBeAwayForAWhile(t *testing.T) {
 // Nobody knows whether the statement ran, so it is not given again.
 func TestAStatementIsNotGivenTwice(t *testing.T) {
 	f := newFake(t)
-	a := f.attempt(t, OpenSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; INSERT INTO t SELECT 2"})
+	a := f.attempt(t, openSQL, map[string]any{"sql": "INSERT INTO t SELECT 1; INSERT INTO t SELECT 2"})
 	a.waits("j-o1")
 	f.set("j-o1", finished)
 	f.down["POST /v2/sessions/s1/statements"] = http.StatusBadGateway
@@ -289,7 +289,7 @@ func TestAStatementIsNotGivenTwice(t *testing.T) {
 func TestAJarGetsItsSettings(t *testing.T) {
 	f := newFake(t)
 	f.jars = []map[string]any{{"id": "1_a.jar", "name": "a.jar", "uploaded": 1}, {"id": "3_a.jar", "name": "a.jar", "uploaded": 3}, {"id": "2_a.jar", "name": "a.jar", "uploaded": 2}}
-	f.attempt(t, OpenJar, map[string]any{"jar": "a.jar", "entry_class": "x.Main", "args": []any{"--day", 7}, "parallelism": "4",
+	f.attempt(t, openJar, map[string]any{"jar": "a.jar", "entry_class": "x.Main", "args": []any{"--day", 7}, "parallelism": "4",
 		"from_savepoint": "s3://sp", "allow_non_restored_state": true, "conf": map[string]any{"a": true}, "until": "running"}).ends()
 	got := string(must(json.Marshal(f.started)))
 	want := `{"allowNonRestoredState":true,"entryClass":"x.Main","flinkConfiguration":{"a":"true","pipeline.name":"n [run:node:0]"},` +

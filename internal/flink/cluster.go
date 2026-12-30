@@ -11,11 +11,10 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/action"
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/rest"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/action"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/rest"
 )
 
 // job is a job as the overview lists it.
@@ -40,13 +39,8 @@ type cluster struct{ api *rest.Client }
 
 // clients are the cluster that a connection leads to and its SQL Gateway.
 func clients(c action.Connection) (cluster, *rest.Client, error) {
-	headers := map[string]string{}
-	if h, ok := c.Extra["headers"].(map[string]any); ok {
-		for name, value := range h {
-			headers[name] = fmt.Sprint(value)
-		}
-	}
-	address := baseURL(c.Host, cmp.Or(c.Port, 8081))
+	headers := rest.Headers(c.Extra)
+	address := rest.Address(c.Host, cmp.Or(c.Port, 8081))
 	api, err := rest.New(address, c.Login, c.Password, headers)
 	if err != nil {
 		return cluster{}, nil, fmt.Errorf("the host of the connection: %w", err)
@@ -62,19 +56,6 @@ func clients(c action.Connection) (cluster, *rest.Client, error) {
 		return cluster{}, nil, fmt.Errorf("sql_gateway in the extra of the connection: %w", err)
 	}
 	return cluster{api}, sql, nil
-}
-
-// baseURL is host as an address. Without a scheme it is https, as for every
-// HTTP connection, so that a password does not go out in the clear by mistake.
-func baseURL(host string, port int) string {
-	if strings.Contains(host, "://") {
-		if u, err := url.Parse(host); err == nil && u.Port() == "" && u.Path == "" && u.Host != "" {
-			u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(port))
-			return u.String()
-		}
-		return host
-	}
-	return "https://" + net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 var errUnknownJob = errors.New("the cluster does not know the job")

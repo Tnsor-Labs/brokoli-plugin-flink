@@ -9,8 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/action"
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/rest"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/action"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/config"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/rest"
 )
 
 // SQLType is the node type that runs a script on the SQL Gateway.
@@ -26,7 +27,7 @@ func (c *sqlConfig) problem() error {
 	if len(split(c.SQL)) == 0 {
 		return errors.New("sql has no statement")
 	}
-	if !oneOf(c.Mode, "", "batch", "streaming") {
+	if !config.OneOf(c.Mode, "", "batch", "streaming") {
 		return fmt.Errorf("mode is batch or streaming, not %q", c.Mode)
 	}
 	return c.common.problem()
@@ -53,16 +54,16 @@ type sqlStep struct {
 	heard      time.Time // when the gateway last heard that the session is in use
 }
 
-// OpenSQL is the step of a flink_sql node.
-func OpenSQL(req *action.Request, state json.RawMessage) (action.Step, error) {
+// openSQL is the step of a flink_sql node.
+func openSQL(req *action.Request, state json.RawMessage) (action.Step, error) {
 	s := &sqlStep{run: req.Run}
-	if err := decode(req.Config, &s.sqlConfig); err != nil {
+	if err := config.Decode(req.Config, &s.sqlConfig); err != nil {
 		return nil, err
 	}
 	if err := s.problem(); err != nil {
 		return nil, err
 	}
-	connection, err := s.connection(req)
+	connection, err := req.Connection(s.ConnID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +71,7 @@ func OpenSQL(req *action.Request, state json.RawMessage) (action.Step, error) {
 		return nil, err
 	}
 	s.statements = split(s.SQL)
-	return s, restore(state, &s.state)
+	return s, config.Restore(state, &s.state)
 }
 
 func (s *sqlStep) State() any { return s.state }
@@ -133,9 +134,9 @@ func (c *sqlConfig) mode() string {
 }
 
 func (s *sqlStep) begin(ctx context.Context) (err error) {
-	config := s.settings()
-	config[runtimeMode] = s.mode()
-	s.state.Session, err = s.gateway.open(ctx, config)
+	settings := s.settings()
+	settings[runtimeMode] = s.mode()
+	s.state.Session, err = s.gateway.open(ctx, settings)
 	if rest.Unreachable(err) {
 		return fmt.Errorf("the SQL Gateway, whose address is sql_gateway in the extra of the connection, does not answer: %w", err)
 	}

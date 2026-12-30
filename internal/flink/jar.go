@@ -13,8 +13,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/action"
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/rest"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/action"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/config"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/rest"
 )
 
 // JarType is the node type that runs a jar which the cluster has.
@@ -22,12 +23,12 @@ const JarType = "flink_jar"
 
 type jarConfig struct {
 	common
-	Jar           string `json:"jar"`
-	EntryClass    string `json:"entry_class"`
-	Args          []text `json:"args"`
-	Parallelism   number `json:"parallelism"`
-	FromSavepoint string `json:"from_savepoint"`
-	SkipState     flag   `json:"allow_non_restored_state"`
+	Jar           string        `json:"jar"`
+	EntryClass    string        `json:"entry_class"`
+	Args          []config.Text `json:"args"`
+	Parallelism   config.Number `json:"parallelism"`
+	FromSavepoint string        `json:"from_savepoint"`
+	SkipState     config.Flag   `json:"allow_non_restored_state"`
 }
 
 func (c *jarConfig) problem() error {
@@ -55,23 +56,23 @@ type jarStep struct {
 	state   jarState
 }
 
-// OpenJar is the step of a flink_jar node.
-func OpenJar(req *action.Request, state json.RawMessage) (action.Step, error) {
+// openJar is the step of a flink_jar node.
+func openJar(req *action.Request, state json.RawMessage) (action.Step, error) {
 	s := &jarStep{run: req.Run, job: jobID(req.Run.Key)}
-	if err := decode(req.Config, &s.jarConfig); err != nil {
+	if err := config.Decode(req.Config, &s.jarConfig); err != nil {
 		return nil, err
 	}
 	if err := s.problem(); err != nil {
 		return nil, err
 	}
-	connection, err := s.connection(req)
+	connection, err := req.Connection(s.ConnID)
 	if err != nil {
 		return nil, err
 	}
 	if s.cluster, _, err = clients(connection); err != nil {
 		return nil, err
 	}
-	return s, restore(state, &s.state)
+	return s, config.Restore(state, &s.state)
 }
 
 // jobID is the id that the job of an attempt gets, so that it is started once
@@ -117,9 +118,9 @@ func (s *jarStep) submit(ctx context.Context, out *action.Output) error {
 	if err != nil {
 		return err
 	}
-	config := map[string]string{"pipeline.name": s.title(s.run) + " [" + s.run.Key + "]"}
-	maps.Copy(config, s.settings())
-	body := map[string]any{"jobId": s.job, "flinkConfiguration": config}
+	settings := map[string]string{"pipeline.name": s.title(s.run) + " [" + s.run.Key + "]"}
+	maps.Copy(settings, s.settings())
+	body := map[string]any{"jobId": s.job, "flinkConfiguration": settings}
 	if s.EntryClass != "" {
 		body["entryClass"] = s.EntryClass
 	}

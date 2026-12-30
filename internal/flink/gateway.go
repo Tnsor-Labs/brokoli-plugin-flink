@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Tnsor-Labs/brokoli-plugin-flink/internal/rest"
+	"github.com/Tnsor-Labs/brokoli-plugin-go/rest"
 )
 
 // gateway is a SQL Gateway. Version 2 of its API is in every Flink since 1.17.
